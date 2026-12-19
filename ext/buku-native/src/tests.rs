@@ -481,6 +481,7 @@ fn exports_write_csv_and_pdf_files() {
     assert!(ppath.extension().unwrap() == "pdf");
     assert!(ppath.file_name().unwrap().to_string_lossy().contains("KM-6"));
 
+    let mut kas_csv = String::new();
     for kind in ["penjualan", "kas", "gaji", "laba", "jurnal"] {
         for format in ["csv", "pdf"] {
             let r = e.ok("/laporan/export", json!({"kind": kind, "period": "2026-05", "format": format}));
@@ -488,8 +489,14 @@ fn exports_write_csv_and_pdf_files() {
             assert!(p.exists(), "{kind} {format}: {}", p.display());
             assert!(p.metadata().unwrap().len() > 100);
             assert_eq!(r["format"], format);
+            if kind == "kas" && format == "csv" {
+                kas_csv = std::fs::read_to_string(&p).unwrap();
+            }
         }
     }
+    // Kas pusat: one debet column and one kredit column per pos kas.
+    assert!(kas_csv.contains("Tanggal;Nama;Keterangan;Sumber;Unit;Debet;Kredit PABRIK GAS;Kredit CV. AZKA;Kredit KEBUN & EXA;Kredit TIMBANGAN;Kredit LAIN-LAIN;Saldo"), "{kas_csv}");
+    assert!(kas_csv.contains("2026-05-07;HARIATI;\"Setoran unit; tahap 1\";Setoran Unit;;5000000;;;;;;5000000"), "{kas_csv}");
     // A CSV from an empty month still has a header and totals.
     let empty = e.ok("/laporan/export", json!({"kind": "laba", "period": "2026-07", "format": "csv"}));
     let c = std::fs::read_to_string(empty["path"].as_str().unwrap()).unwrap();

@@ -30,6 +30,7 @@ import {
   C,
   Card,
   DataTable,
+  DateInput,
   Empty,
   Field,
   Modal,
@@ -374,8 +375,8 @@ function SaleModal() {
           </Field>
         </If>
         <View style={{ flexDirection: "row", gap: 10 }}>
-          <Field label="Tanggal" hint="dd/mm/yyyy" width={140}>
-            <TInput value={f().date} onChange={(v) => set({ date: v })} placeholder="06/05/2026" mono testID="sale-date" />
+          <Field label="Tanggal" hint="dd/mm/yyyy atau pilih" width={176}>
+            <DateInput value={f().date} onChange={(v) => set({ date: v })} placeholder="06/05/2026" testID="sale-date" />
           </Field>
           <Field label="Berat TBS (kg)" flex={1}>
             <TInput value={f().kg} onChange={(v) => set({ kg: v })} placeholder="0" mono numeric align="right" testID="sale-kg" />
@@ -470,7 +471,7 @@ function MonthlyModal() {
         </Field>
         <View style={{ flexDirection: "row", gap: 10 }}>
           <Field label="Jumlah (Rp)" flex={1}>
-            <TInput value={f().amount} onChange={(v) => set({ amount: v })} placeholder="0" mono numeric align="right" testID="monthly-amount" onSubmit={save} />
+            <TInput value={f().amount} onChange={(v) => set({ amount: v })} placeholder="0" mono numeric format="money" align="right" testID="monthly-amount" onSubmit={save} />
           </Field>
           <Field label="Catatan" flex={1}>
             <TInput value={f().note} onChange={(v) => set({ note: v })} placeholder="Opsional" testID="monthly-note" />

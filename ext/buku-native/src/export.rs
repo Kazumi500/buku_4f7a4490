@@ -496,18 +496,32 @@ fn export_penjualan(conn: &Connection, dir: &std::path::Path, b: &Value, pdf: bo
 fn export_kas(conn: &Connection, dir: &std::path::Path, pdf: bool, period: &str) -> Res<(String, usize)> {
     let sheet = reports::kas_sheet(conn, period)?;
     let count = sheet.rows.len();
-    let header: Vec<String> = ["Tanggal", "Nama", "Keterangan", "Jenis", "Pos", "Sumber", "Unit", "Jumlah (Rp)", "Saldo (Rp)"].iter().map(|s| s.to_string()).collect();
-    let rows: Vec<Vec<String>> = sheet
-        .rows
-        .iter()
-        .map(|r| {
-            let signed = if r.kind == "masuk" { r.amount } else { -r.amount };
-            vec![
-                r.date.clone(), r.person.clone(), r.description.clone(), r.kind.clone(), r.pos_name.clone(),
-                r.source.clone(), r.unit_name.clone(), signed.to_string(), r.saldo.to_string(),
-            ]
-        })
-        .collect();
+    // Debet is one column (dana masuk); kredit is split into one column per pos kas.
+    let mut header: Vec<String> = ["Tanggal", "Nama", "Keterangan", "Sumber", "Unit", "Debet"].iter().map(|s| s.to_string()).collect();
+    for p in &sheet.pos {
+        header.push(format!("Kredit {}", p.name));
+    }
+    header.push("Saldo".into());
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    for r in &sheet.rows {
+        let mut line = vec![
+            r.date.clone(),
+            r.person.clone(),
+            r.description.clone(),
+            r.source.clone(),
+            r.unit_name.clone(),
+            if r.kind == "masuk" { r.amount.to_string() } else { String::new() },
+        ];
+        for p in &sheet.pos {
+            if r.kind == "keluar" && r.pos_id == p.pos_id {
+                line.push(r.amount.to_string());
+            } else {
+                line.push(String::new());
+            }
+        }
+        line.push(r.saldo.to_string());
+        rows.push(line);
+    }
     if !pdf {
         let mut blocks = Vec::new();
         let mut pos_rows: Vec<Vec<String>> = sheet.pos.iter().map(|p| vec![p.name.clone(), p.masuk.to_string(), p.keluar.to_string(), (p.masuk - p.keluar).to_string()]).collect();
@@ -522,35 +536,80 @@ fn export_kas(conn: &Connection, dir: &std::path::Path, pdf: bool, period: &str)
             vec!["Total Pengeluaran".into(), sheet.total_keluar.to_string()],
             vec!["Saldo Akhir".into(), sheet.closing.to_string()],
         ]));
-        let mut all = rows.clone();
-        all.push(vec!["SALDO AWAL".into(), String::new(), String::new(), String::new(), String::new(), String::new(), String::new(), sheet.opening.to_string(), sheet.opening.to_string()]);
+        let mut all: Vec<Vec<String>> = Vec::new();
+        let mut open = vec!["SALDO AWAL".to_string(), String::new(), String::new(), String::new(), String::new(), sheet.opening.to_string()];
+        for _ in &sheet.pos {
+            open.push(String::new());
+        }
+        open.push(sheet.opening.to_string());
+        all.push(open);
+        all.extend(rows);
+        let mut total = vec!["TOTAL".to_string(), String::new(), String::new(), String::new(), String::new(), sheet.total_masuk.to_string()];
+        for p in &sheet.pos {
+            total.push(p.keluar.to_string());
+        }
+        total.push(sheet.closing.to_string());
+        all.push(total);
         let csv = csv_text(&header, &all, &blocks);
         let path = write_file(dir, "KasPusat", "", period, "csv", csv.as_bytes())?;
         return Ok((path, count));
     }
-    let cols = vec![
-        pc("Tanggal", 1.2, 0),
-        pc("Nama", 1.5, 0),
-        pc("Keterangan", 4.2, 0),
-        pc("Pos", 1.9, 0),
-        pc("Sumber", 1.9, 0),
-        pn("Masuk", 2.0),
-        pn("Keluar", 2.0),
-        pn("Saldo", 2.2),
+    let mut cols: Vec<PCol> = vec![
+        pc("Tanggal", 1.0, 0),
+        pc("Nama", 1.35, 0),
+        pc("Keterangan", 3.0, 0),
+        pc("Sumber", 1.35, 0),
+        pn("Debet", 1.65),
     ];
+    for p in &sheet.pos {
+        cols.push(pn(&p.name, 1.45));
+    }
+    cols.push(pn("Saldo", 1.8));
+    let font = if sheet.pos.len() > 5 { 6.4 } else { 7.3 };
     let sub = format!(
-        "Kas Pusat periode {}  |  Saldo awal {}  |  Dana masuk {}  |  Pengeluaran {}  |  Saldo akhir {}",
+        "Kas Pusat {}  |  Saldo awal {}  |  Debet (dana masuk) {}  |  Kredit per pos (pengeluaran) {}  |  Saldo akhir {}",
         period_label(period), fmt_rp(sheet.opening), fmt_rp(sheet.total_masuk), fmt_rp(sheet.total_keluar), fmt_rp(sheet.closing)
     );
-    let mut doc = TableDoc::new("BUKU KAS PUSAT", &sub, cols, 8.2);
+    let mut doc = TableDoc::new("BUKU KAS PUSAT", &sub, cols, font);
     doc.header_row();
-    doc.row(&["Saldo awal".into(), String::new(), String::new(), String::new(), String::new(), String::new(), String::new(), fmt_rp(sheet.opening)], true);
+    let mut open_row = vec!["Saldo awal".to_string(), String::new(), String::new(), String::new(), fmt_rp(sheet.opening)];
+    for _ in &sheet.pos {
+        open_row.push(String::new());
+    }
+    open_row.push(fmt_rp(sheet.opening));
+    doc.row(&open_row, true);
     for r in &sheet.rows {
-        let (masuk, keluar) = if r.kind == "masuk" { (fmt_rp(r.amount), String::new()) } else { (String::new(), fmt_rp(r.amount)) };
-        doc.row(&[r.date.clone(), r.person.clone(), r.description.clone(), r.pos_name.clone(), r.source.clone(), masuk, keluar, fmt_rp(r.saldo)], false);
+        let person = if r.unit_name.is_empty() {
+            r.person.clone()
+        } else if r.person.is_empty() {
+            r.unit_name.clone()
+        } else {
+            format!("{} ({})", r.person, r.unit_name)
+        };
+        let mut line = vec![
+            r.date.clone(),
+            person,
+            r.description.clone(),
+            r.source.clone(),
+            if r.kind == "masuk" { fmt_rp(r.amount) } else { String::new() },
+        ];
+        for p in &sheet.pos {
+            if r.kind == "keluar" && r.pos_id == p.pos_id {
+                line.push(fmt_rp(r.amount));
+            } else {
+                line.push(String::new());
+            }
+        }
+        line.push(fmt_rp(r.saldo));
+        doc.row(&line, false);
     }
     doc.rule(0.5, 0.35);
-    doc.row(&["TOTAL".into(), String::new(), String::new(), String::new(), String::new(), fmt_rp(sheet.total_masuk), fmt_rp(sheet.total_keluar), fmt_rp(sheet.closing)], true);
+    let mut tline = vec!["TOTAL".to_string(), String::new(), String::new(), String::new(), fmt_rp(sheet.total_masuk)];
+    for p in &sheet.pos {
+        tline.push(fmt_rp(p.keluar));
+    }
+    tline.push(fmt_rp(sheet.closing));
+    doc.row(&tline, true);
     doc.rule(0.8, 0.2);
     doc.heading("RINGKASAN PER POS KAS");
     let mut pcols = vec![pc("Pos Kas", 2.5, 0), pn("Dana Masuk", 2.0), pn("Pengeluaran", 2.0), pn("Neto", 2.2)];

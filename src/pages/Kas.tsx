@@ -10,6 +10,7 @@ import {
   C,
   Card,
   DataTable,
+  DateInput,
   Field,
   Modal,
   PageTitle,
@@ -106,40 +107,62 @@ function deleteKas(r: KasRow) {
   });
 }
 
-function makeKasCols(closed: boolean): Column<KasRow>[] {
-  return [
+function makeKasCols(closed: boolean, positions: PosSummary[]): Column<KasRow>[] {
+  const cols: Column<KasRow>[] = [
     { key: "date", label: "Tanggal", width: 84, mono: true, render: (r) => fmtDate(r.date) },
     { key: "person", label: "Nama", width: 112, render: (r) => r.person || "-" },
-    { key: "desc", label: "Keterangan", width: 230, wrap: true, render: (r) => r.description },
-    { key: "pos", label: "Pos", width: 118, tone: "muted", render: (r) => r.posName },
-    { key: "source", label: "Sumber", width: 128, tone: "muted", render: (r) => r.source || "-" },
-    { key: "unit", label: "Unit", width: 100, tone: "muted", render: (r) => r.unitName || "-" },
-    { key: "in", label: "Dana Masuk", width: 116, align: "right", mono: true, render: (r) => (r.kind === "masuk" ? fmtRp(r.amount) : "-") },
-    { key: "out", label: "Pengeluaran", width: 116, align: "right", mono: true, render: (r) => (r.kind === "keluar" ? fmtRp(r.amount) : "-") },
     {
-      key: "saldo",
-      label: "Saldo",
-      width: 120,
-      align: "right",
+      key: "desc",
+      label: "Keterangan",
+      width: 220,
       render: (r) => (
-        <Text style={{ fontFamily: MONO, fontSize: 12, lineHeight: 17, fontWeight: "600", textAlign: "right", color: r.saldo < 0 ? C.accent() : C.ink() }}>{fmtRp(r.saldo)}</Text>
+        <View style={{ gap: 2 }}>
+          <Text style={{ fontFamily: SANS, fontSize: 12, lineHeight: 17, color: C.ink() }}>{r.description}</Text>
+          <If when={r.kind === "masuk"}>
+            <Text style={{ fontFamily: SANS, fontSize: 10.5, lineHeight: 14, color: C.mutedInk() }}>{`Pos dana masuk: ${r.posName}`}</Text>
+          </If>
+        </View>
       ),
     },
-    {
-      key: "aksi",
-      label: "Aksi",
-      width: 126,
-      render: (r) => {
-        if (closed) return <Text style={{ fontFamily: SANS, fontSize: 11, color: C.mutedInk() }}>Terkunci</Text>;
-        return (
-          <View style={{ flexDirection: "row", gap: 4 }}>
-            <Btn label="Ubah" small kind="secondary" testID={`kas-edit-${r.id}`} onPress={() => openKasEdit(r)} />
-            <Btn label="Hapus" small kind="danger" testID={`kas-delete-${r.id}`} onPress={() => deleteKas(r)} />
-          </View>
-        );
-      },
-    },
+    { key: "source", label: "Sumber", width: 122, tone: "muted", render: (r) => r.source || "-" },
+    { key: "unit", label: "Unit", width: 96, tone: "muted", render: (r) => r.unitName || "-" },
+    // Debet is one column for money in; kredit is split into one column per cash position.
+    { key: "debet", label: "Debet", width: 122, align: "right", mono: true, render: (r) => (r.kind === "masuk" ? fmtRp(r.amount) : "-") },
   ];
+  for (const p of positions) {
+    cols.push({
+      key: `kredit-${p.posId}`,
+      label: p.name,
+      width: 118,
+      align: "right",
+      mono: true,
+      render: (r) => (r.kind === "keluar" && r.posId === p.posId ? fmtRp(r.amount) : "-"),
+    });
+  }
+  cols.push({
+    key: "saldo",
+    label: "Saldo",
+    width: 120,
+    align: "right",
+    render: (r) => (
+      <Text style={{ fontFamily: MONO, fontSize: 12, lineHeight: 17, fontWeight: "600", textAlign: "right", color: r.saldo < 0 ? C.accent() : C.ink() }}>{fmtRp(r.saldo)}</Text>
+    ),
+  });
+  cols.push({
+    key: "aksi",
+    label: "Aksi",
+    width: 126,
+    render: (r) => {
+      if (closed) return <Text style={{ fontFamily: SANS, fontSize: 11, color: C.mutedInk() }}>Terkunci</Text>;
+      return (
+        <View style={{ flexDirection: "row", gap: 4 }}>
+          <Btn label="Ubah" small kind="secondary" testID={`kas-edit-${r.id}`} onPress={() => openKasEdit(r)} />
+          <Btn label="Hapus" small kind="danger" testID={`kas-delete-${r.id}`} onPress={() => deleteKas(r)} />
+        </View>
+      );
+    },
+  });
+  return cols;
 }
 
 const posCols: Column<PosSummary>[] = [
@@ -245,11 +268,11 @@ function KasModal() {
               <Btn label="Pengeluaran" kind={f().kind === "keluar" ? "primary" : "secondary"} selected={f().kind === "keluar"} onPress={() => set({ kind: "keluar", source: "" })} testID="kas-kind-keluar" />
             </View>
           </Field>
-          <Field label="Tanggal" hint="dd/mm/yyyy" width={140}>
-            <TInput value={f().date} onChange={(v) => set({ date: v })} placeholder="07/05/2026" mono testID="kas-date" />
+          <Field label="Tanggal" hint="dd/mm/yyyy atau pilih" width={176}>
+            <DateInput value={f().date} onChange={(v) => set({ date: v })} placeholder="07/05/2026" testID="kas-date" />
           </Field>
           <Field label="Nilai (Rp)" flex={1}>
-            <TInput value={f().amount} onChange={(v) => set({ amount: v })} placeholder="0" mono numeric align="right" testID="kas-amount" />
+            <TInput value={f().amount} onChange={(v) => set({ amount: v })} placeholder="0" mono numeric format="money" align="right" testID="kas-amount" />
           </Field>
         </View>
         <View style={{ flexDirection: "row", gap: 10 }}>
@@ -294,7 +317,7 @@ export default function Kas() {
       <PageTitle
         kicker="Buku harian"
         title="Kas Pusat"
-        subtitle="Kas perusahaan di luar unit: dana masuk dengan sumber wajib, pengeluaran per pos, dan saldo berjalan."
+        subtitle="Kas perusahaan di luar unit: debet untuk dana masuk dengan sumber wajib, kredit per pos kas untuk pengeluaran, dan saldo berjalan."
         actions={
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
             <Btn label="Ekspor CSV" kind="secondary" testID="export-kas-csv" onPress={() => runExport("kas", "csv", {}, "Buku kas pusat")} />
@@ -336,8 +359,8 @@ export default function Kas() {
               <Stat label="Saldo Akhir" value={fmtRp(s().closing)} hint={`${s().rows.length} transaksi pada ${periodLabel(s().period)}`} tone={s().closing < 0 ? "accent" : "primary"} testID="kas-closing" />
             </StatRow>
 
-            <Card title="Buku kas pusat" subtitle={`${periodLabel(s().period)} · saldo berjalan dari saldo awal ditambah dana masuk dikurangi pengeluaran.`}>
-              <DataTable columns={makeKasCols(s().closed)} rows={s().rows} rowKey={(r) => r.id} empty="Belum ada transaksi kas pusat pada periode ini." testID="kas-table" />
+            <Card title="Buku kas pusat" subtitle={`${periodLabel(s().period)} · debet untuk dana masuk, kredit per pos kas untuk pengeluaran, saldo berjalan dari saldo awal ditambah dana masuk dikurangi pengeluaran.`}>
+              <DataTable columns={makeKasCols(s().closed, s().pos)} rows={s().rows} rowKey={(r) => r.id} empty="Belum ada transaksi kas pusat pada periode ini." testID="kas-table" />
             </Card>
 
             <View style={{ flexDirection: "row", gap: 14, flexWrap: "wrap", alignItems: "flex-start" }}>

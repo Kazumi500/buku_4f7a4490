@@ -42,21 +42,53 @@ export function fmtKg(n: number): string {
   return fmtNum(n, 2) + " kg";
 }
 
-/** Raw number input text (no grouping). */
+/** Input text for a numeric value: grouped thousands and comma decimals, "" for zero. */
 export function numText(n: number | null | undefined): string {
   if (n === null || n === undefined || !Number.isFinite(n) || n === 0) return "";
-  return String(Math.round(n * 10000) / 10000);
+  return fmtNum(n, 4);
 }
 
-/** Parses a typed number: "7000", "7.000", "7000,5", "7.000,5". */
+/**
+ * Formats typed digits with a dot every three places, e.g. "1234567" becomes
+ * "1.234.567". A leading minus and a comma decimal (when allowed) are kept so
+ * the field stays editable while the user types.
+ */
+export function groupNumInput(s: string, allowDecimal = true): string {
+  const raw = (s || "").trimStart();
+  const neg = raw.startsWith("-");
+  let t = raw.replace(/[^0-9,]/g, "");
+  if (!allowDecimal) {
+    t = t.replace(/,/g, "");
+  } else {
+    const i = t.indexOf(",");
+    if (i >= 0) t = t.slice(0, i) + "," + t.slice(i + 1).replace(/,/g, "");
+  }
+  const comma = t.indexOf(",");
+  const intRaw = comma >= 0 ? t.slice(0, comma) : t;
+  const frac = comma >= 0 ? t.slice(comma + 1) : "";
+  const intDigits = intRaw.replace(/^0+(?=\d)/, "");
+  let grouped = "";
+  for (let i = 0; i < intDigits.length; i++) {
+    if (i > 0 && (intDigits.length - i) % 3 === 0) grouped += ".";
+    grouped += intDigits[i];
+  }
+  let out = grouped;
+  if (comma >= 0) out = (grouped || "0") + "," + frac;
+  return (neg ? "-" : "") + out;
+}
+
+/** Whole-rupiah fields: grouping dots only. */
+export function groupMoneyInput(s: string): string {
+  return groupNumInput(s, false);
+}
+
+/** Parses a typed number: "7000", "7.000", "7000,5", "7.000,5". Dots are thousands separators. */
 export function parseNum(s: string): number {
   let t = (s || "").trim().replace(/\s/g, "").replace(/^Rp/i, "");
   if (!t) return 0;
   const neg = t.startsWith("-");
   t = t.replace(/^-/, "");
-  if (t.includes(",")) {
-    t = t.replace(/\./g, "").replace(",", ".");
-  }
+  t = t.replace(/\./g, "").replace(",", ".");
   const v = Number(t);
   if (!Number.isFinite(v)) return 0;
   return neg ? -v : v;

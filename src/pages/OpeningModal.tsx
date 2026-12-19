@@ -1,7 +1,7 @@
 // Shared modal for setting the opening balance of a unit cashbook or the central cash.
 import { signal, Text, View } from "nsh";
 import { call } from "../api";
-import { fmtRp, parseMoney } from "../fmt";
+import { fmtRp, groupMoneyInput, parseMoney } from "../fmt";
 import { notify, period, run } from "../state";
 import { SANS, MONO } from "../fonts";
 import { Btn, C, Field, Modal, R, TInput } from "../ui";
@@ -16,7 +16,7 @@ export interface OpeningTarget {
 }
 
 export default function OpeningModal(props: { target: OpeningTarget; onClose: () => void }) {
-  const amount = signal(props.target.openingExplicit ? String(props.target.opening) : "");
+  const amount = signal(props.target.openingExplicit ? groupMoneyInput(String(props.target.opening)) : "");
   const periodText = signal(props.target.openingExplicit && props.target.openingPeriod ? props.target.openingPeriod : period());
   const saving = signal(false);
 
@@ -61,7 +61,7 @@ export default function OpeningModal(props: { target: OpeningTarget; onClose: ()
           <TInput value={periodText()} onChange={(v) => periodText.set(v)} placeholder="2026-05" mono testID="opening-period" />
         </Field>
         <Field label="Saldo awal (Rp)" hint="Boleh negatif bila kas minus." flex={1}>
-          <TInput value={amount()} onChange={(v) => amount.set(v)} placeholder="0" mono numeric align="right" testID="opening-amount" onSubmit={save} />
+          <TInput value={amount()} onChange={(v) => amount.set(v)} placeholder="0" mono numeric format="money" align="right" testID="opening-amount" onSubmit={save} />
         </Field>
       </View>
       <View style={{ backgroundColor: C.secondary(), borderRadius: R() + 1, padding: 10, gap: 4 }}>

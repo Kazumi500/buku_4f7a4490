@@ -248,10 +248,10 @@ function PayrollModal() {
         </View>
         <View style={{ flexDirection: "row", gap: 10 }}>
           <Field label="Gaji pokok (Rp)" flex={1}>
-            <TInput value={f().base} onChange={(v) => set({ base: v })} placeholder="0" mono numeric align="right" testID="payroll-base" />
+            <TInput value={f().base} onChange={(v) => set({ base: v })} placeholder="0" mono numeric format="money" align="right" testID="payroll-base" />
           </Field>
           <Field label="Tunjangan (Rp)" flex={1}>
-            <TInput value={f().allowance} onChange={(v) => set({ allowance: v })} placeholder="0" mono numeric align="right" testID="payroll-allowance" />
+            <TInput value={f().allowance} onChange={(v) => set({ allowance: v })} placeholder="0" mono numeric format="money" align="right" testID="payroll-allowance" />
           </Field>
         </View>
         <View style={{ flexDirection: "row", gap: 10 }}>
@@ -259,10 +259,10 @@ function PayrollModal() {
             <TInput value={f().hours} onChange={(v) => set({ hours: v })} placeholder="0" mono numeric align="right" testID="payroll-hours" />
           </Field>
           <Field label="Upah per jam (Rp)" flex={1}>
-            <TInput value={f().rate} onChange={(v) => set({ rate: v })} placeholder="0" mono numeric align="right" testID="payroll-rate" />
+            <TInput value={f().rate} onChange={(v) => set({ rate: v })} placeholder="0" mono numeric format="money" align="right" testID="payroll-rate" />
           </Field>
           <Field label="Panjar (Rp)" flex={1}>
-            <TInput value={f().panjar} onChange={(v) => set({ panjar: v })} placeholder="0" mono numeric align="right" testID="payroll-panjar" />
+            <TInput value={f().panjar} onChange={(v) => set({ panjar: v })} placeholder="0" mono numeric format="money" align="right" testID="payroll-panjar" />
           </Field>
         </View>
         <Field label="Catatan">

@@ -30,6 +30,7 @@ import {
   C,
   Card,
   DataTable,
+  DateInput,
   Empty,
   Field,
   Modal,
@@ -239,8 +240,8 @@ function DailyModal() {
         }
       >
         <View style={{ flexDirection: "row", gap: 10 }}>
-          <Field label="Tanggal" hint="dd/mm/yyyy" width={140}>
-            <TInput value={f().date} onChange={(v) => set({ date: v })} placeholder="05/05/2026" mono testID="daily-date" />
+          <Field label="Tanggal" hint="dd/mm/yyyy atau pilih" width={176}>
+            <DateInput value={f().date} onChange={(v) => set({ date: v })} placeholder="05/05/2026" testID="daily-date" />
           </Field>
           <Field label="Berat TBS (kg)" flex={1}>
             <TInput value={f().kg} onChange={(v) => set({ kg: v })} placeholder="0" mono numeric align="right" testID="daily-kg" />
@@ -250,7 +251,7 @@ function DailyModal() {
           </Field>
         </View>
         <Field label="Uang masuk (Rp)" hint="Setoran dari penjualan TBS unit ini.">
-          <TInput value={f().uangMasuk} onChange={(v) => set({ uangMasuk: v })} placeholder="0" mono numeric align="right" testID="daily-uangmasuk" />
+          <TInput value={f().uangMasuk} onChange={(v) => set({ uangMasuk: v })} placeholder="0" mono numeric format="money" align="right" testID="daily-uangmasuk" />
         </Field>
         <View style={{ gap: 6 }}>
           <Text style={{ fontFamily: SANS, fontSize: 10.5, fontWeight: "600", letterSpacing: 0.6, textTransform: "uppercase", color: C.mutedInk() }}>Biaya harian unit</Text>
@@ -261,7 +262,7 @@ function DailyModal() {
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                     <Text style={{ width: 160, fontFamily: SANS, fontSize: 12, color: C.ink() }}>{c().name}</Text>
                     <View style={{ flex: 1 }}>
-                      <TInput value={f().expenses[String(c().id)] || ""} onChange={(v) => setExp(c().id, v)} placeholder="0" mono numeric align="right" testID={`daily-exp-${c().id}`} accessibilityLabel={`Biaya ${c().name}`} />
+                      <TInput value={f().expenses[String(c().id)] || ""} onChange={(v) => setExp(c().id, v)} placeholder="0" mono numeric format="money" align="right" testID={`daily-exp-${c().id}`} accessibilityLabel={`Biaya ${c().name}`} />
                     </View>
                   </View>
                 )}
@@ -341,8 +342,8 @@ function GardenModal() {
         }
       >
         <View style={{ flexDirection: "row", gap: 10 }}>
-          <Field label="Tanggal" hint="dd/mm/yyyy" width={136}>
-            <TInput value={f().date} onChange={(v) => set({ date: v })} placeholder="05/05/2026" mono testID="garden-date" />
+          <Field label="Tanggal" hint="dd/mm/yyyy atau pilih" width={176}>
+            <DateInput value={f().date} onChange={(v) => set({ date: v })} placeholder="05/05/2026" testID="garden-date" />
           </Field>
           <Field label="Kebun / rekanan" flex={1}>
             <Picker value={f().partnerId} options={partnerOptions()} onChange={(v) => set({ partnerId: v })} placeholder="Pilih kebun" testID="garden-partner" title="Pilih kebun / rekanan" />

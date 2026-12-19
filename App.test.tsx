@@ -87,3 +87,46 @@ test("saldo awal, transaksi harian timbangan tersimpan, dan bisa dihapus", async
   await app.waitFor("text:Rp1.300.000", { state: "gone" });
   await app.waitFor("id:daily-table");
 });
+
+test("tanggal bisa dipilih lewat kalender atau diketik, dan angka dikelompokkan ribuan", async () => {
+  const app = await open("./App.tsx", { width: 1920, height: 1000 });
+  await app.waitFor("id:nav-timbangan");
+  await app.press("id:nav-timbangan");
+  await app.waitFor("id:daily-table");
+  await app.press("id:daily-add");
+  await app.waitFor("id:daily-modal");
+
+  // The date field is a text input paired with a calendar button.
+  expect(app.value("id:daily-date")).not.toBeNull();
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const ym = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  await app.press("id:daily-date-picker");
+  await app.waitFor("id:daily-date-panel");
+  await app.waitFor("id:daily-date-month");
+  await app.press("id:daily-date-prev");
+  await app.press("id:daily-date-next");
+  await app.press(`id:daily-date-day-${ym}-15`);
+  await app.waitFor("id:daily-date-panel", { state: "gone" });
+  expect(app.value("id:daily-date")).toBe(`15/${pad(now.getMonth() + 1)}/${now.getFullYear()}`);
+
+  // Typing a date by hand still works.
+  await app.clear("id:daily-date");
+  await app.type("id:daily-date", "05/05/2026");
+  expect(app.value("id:daily-date")).toBe("05/05/2026");
+
+  // Numeric fields group thousands with dots and keep a comma decimal.
+  await app.type("id:daily-kg", "1234567");
+  expect(app.value("id:daily-kg")).toBe("1.234.567");
+  await app.clear("id:daily-kg");
+  await app.type("id:daily-kg", "1234,5");
+  expect(app.value("id:daily-kg")).toBe("1.234,5");
+  await app.type("id:daily-price", "2000");
+  expect(app.value("id:daily-price")).toBe("2.000");
+  expect(app.texts()).toContain("Rp2.469.000");
+  await app.type("id:daily-uangmasuk", "500000");
+  expect(app.value("id:daily-uangmasuk")).toBe("500.000");
+
+  await app.press("id:daily-cancel");
+  await app.waitFor("id:daily-modal", { state: "gone" });
+});

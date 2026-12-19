@@ -2,6 +2,7 @@
 // Token reads live inside style functions called from JSX so a theme switch repaints live.
 import { Overlay, Scroll, signal, Text, token, View, type JSX } from "nsh";
 import { Button, Input } from "nsh/base";
+import { addMonths, daysInMonth, fmtDate, groupMoneyInput, groupNumInput, parseDateInput, periodLabel, todayISO } from "./fmt";
 import { MONO, SANS } from "./fonts";
 
 export const C = {
@@ -140,6 +141,8 @@ export function TInput(props: {
   testID?: string;
   mono?: boolean;
   numeric?: boolean;
+  /** Group typed digits with thousand dots; "money" drops commas, "num" keeps a comma decimal. */
+  format?: "num" | "money";
   width?: any;
   flex?: number;
   height?: number;
@@ -152,10 +155,15 @@ export function TInput(props: {
   align?: "left" | "right";
   disabled?: boolean;
 }) {
+  const group = props.format || (props.numeric ? "num" : undefined);
   return (
     <Input
       value={props.value}
-      onChange={({ value }) => props.onChange(value)}
+      onChange={({ value }) => {
+        if (group === "money") props.onChange(groupMoneyInput(value));
+        else if (group === "num") props.onChange(groupNumInput(value));
+        else props.onChange(value);
+      }}
       onSubmit={() => { if (props.onSubmit) props.onSubmit(); }}
       placeholder={props.placeholder ?? ""}
       testID={props.testID}
@@ -703,6 +711,192 @@ export function Picker(props: {
                 <Text style={{ padding: 10, fontSize: 12, fontFamily: SANS, color: C.mutedInk() }}>Tidak ada pilihan yang cocok.</Text>
               </If>
             </Scroll>
+          </View>
+        </Overlay>
+      </If>
+    </View>
+  );
+}
+
+// ---------- Date input (type dd/mm/yyyy or pick from a calendar) ----------
+
+const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+
+interface CalCell {
+  key: string;
+  day: number;
+  iso: string;
+}
+
+function monthCells(period: string): CalCell[] {
+  if (!/^\d{4}-\d{2}$/.test(period)) return [];
+  const y = parseInt(period.slice(0, 4), 10);
+  const m = parseInt(period.slice(5, 7), 10);
+  const offset = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const total = daysInMonth(period);
+  const n = Math.ceil((offset + total) / 7) * 7;
+  const out: CalCell[] = [];
+  for (let i = 0; i < n; i++) {
+    const day = i - offset + 1;
+    if (day < 1 || day > total) {
+      out.push({ key: `x${i}`, day: 0, iso: "" });
+    } else {
+      const iso = `${period}-${String(day).padStart(2, "0")}`;
+      out.push({ key: iso, day, iso });
+    }
+  }
+  return out;
+}
+
+function calButtonStyle(): any {
+  return {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: C.card(),
+    borderWidth: 1,
+    borderColor: C.input(),
+    borderRadius: R(),
+  };
+}
+
+function calNavStyle(): any {
+  return {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: C.card(),
+    borderWidth: 1,
+    borderColor: C.input(),
+    borderRadius: R(),
+  };
+}
+
+function calPanelStyle(): any {
+  return {
+    width: 266,
+    backgroundColor: C.card(),
+    borderWidth: 1,
+    borderColor: C.border(),
+    borderRadius: R() + 3,
+    padding: 12,
+    gap: 6,
+  };
+}
+
+function calDayStyle(selected: boolean, today: boolean): any {
+  return {
+    width: 34,
+    height: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: R(),
+    backgroundColor: selected ? C.primary() : "transparent",
+    borderWidth: 1,
+    borderColor: today && !selected ? C.accent() : "transparent",
+  };
+}
+
+export function DateInput(props: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  testID?: string;
+  width?: any;
+  flex?: number;
+}) {
+  const open = signal(false);
+  const view = signal("");
+  const selectedIso = () => parseDateInput(props.value) || "";
+  const show = () => {
+    const iso = parseDateInput(props.value) || todayISO();
+    view.set(iso.slice(0, 7));
+    open.set(true);
+  };
+  const pick = (iso: string) => {
+    props.onChange(fmtDate(iso));
+    open.set(false);
+  };
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, width: props.width, flex: props.flex }}>
+      <TInput value={props.value} onChange={props.onChange} placeholder={props.placeholder ?? "dd/mm/yyyy"} mono flex={1} testID={props.testID} accessibilityLabel="Tanggal" />
+      <Button
+        onPress={show}
+        testID={props.testID ? props.testID + "-picker" : undefined}
+        accessibilityLabel="Pilih tanggal dari kalender"
+        style={calButtonStyle()}
+        hoverStyle={{ opacity: 0.82 }}
+        activeStyle={{ opacity: 0.7 }}
+        focusVisibleStyle={focusRing()}
+      >
+        <Text style={{ fontFamily: SANS, fontSize: 12, color: C.ink() }}>{"\u25BE"}</Text>
+      </Button>
+      <If when={open()}>
+        <Overlay style={overlayFill()} onPressOutside={() => open.set(false)} onCancel={() => open.set(false)}>
+          <View testID={props.testID ? props.testID + "-panel" : "date-panel"} style={calPanelStyle()}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+              <Button
+                onPress={() => view.set(addMonths(view(), -1))}
+                testID={props.testID ? props.testID + "-prev" : undefined}
+                accessibilityLabel="Bulan sebelumnya"
+                style={calNavStyle()}
+                hoverStyle={{ opacity: 0.82 }}
+                activeStyle={{ opacity: 0.7 }}
+                focusVisibleStyle={focusRing()}
+              >
+                <Text style={{ fontFamily: SANS, fontSize: 14, color: C.ink() }}>{"\u2039"}</Text>
+              </Button>
+              <Text testID={props.testID ? props.testID + "-month" : undefined} style={{ flex: 1, textAlign: "center", fontFamily: SANS, fontSize: 13, fontWeight: "600", color: C.ink() }}>
+                {periodLabel(view())}
+              </Text>
+              <Button
+                onPress={() => view.set(addMonths(view(), 1))}
+                testID={props.testID ? props.testID + "-next" : undefined}
+                accessibilityLabel="Bulan berikutnya"
+                style={calNavStyle()}
+                hoverStyle={{ opacity: 0.82 }}
+                activeStyle={{ opacity: 0.7 }}
+                focusVisibleStyle={focusRing()}
+              >
+                <Text style={{ fontFamily: SANS, fontSize: 14, color: C.ink() }}>{"\u203A"}</Text>
+              </Button>
+            </View>
+            <View style={{ flexDirection: "row" }}>
+              <Each of={WEEKDAYS} key={(w) => w}>
+                {(w) => (
+                  <View style={{ width: 34, alignItems: "center", paddingVertical: 3 }}>
+                    <Text style={{ fontFamily: SANS, fontSize: 10, fontWeight: "600", color: C.mutedInk() }}>{w()}</Text>
+                  </View>
+                )}
+              </Each>
+            </View>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", width: 238 }}>
+              <Each of={monthCells(view())} key={(c) => c.key}>
+                {(c) => (
+                  <If when={c().day > 0} else={<View style={{ width: 34, height: 30 }} />}>
+                    <Button
+                      onPress={() => pick(c().iso)}
+                      testID={props.testID ? `${props.testID}-day-${c().iso}` : undefined}
+                      accessibilityLabel={`Tanggal ${c().day}`}
+                      style={calDayStyle(selectedIso() === c().iso, todayISO() === c().iso)}
+                      hoverStyle={{ opacity: 0.82 }}
+                      activeStyle={{ opacity: 0.68 }}
+                      focusVisibleStyle={focusRing()}
+                    >
+                      <Text style={{ fontFamily: MONO, fontSize: 12, fontWeight: selectedIso() === c().iso ? "700" : "normal", color: selectedIso() === c().iso ? C.primaryInk() : C.ink() }}>
+                        {String(c().day)}
+                      </Text>
+                    </Button>
+                  </If>
+                )}
+              </Each>
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: C.border() }}>
+              <Text style={{ fontFamily: SANS, fontSize: 10.5, color: C.mutedInk(), flex: 1 }}>Ketik dd/mm/yyyy atau klik tanggal</Text>
+              <Btn label="Hari ini" kind="ghost" small testID={props.testID ? props.testID + "-today" : undefined} onPress={() => pick(todayISO())} />
+            </View>
           </View>
         </Overlay>
       </If>

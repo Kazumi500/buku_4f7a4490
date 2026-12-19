@@ -2,7 +2,7 @@
 
 Aplikasi desktop Windows untuk kas dan laporan bulanan usaha timbangan TBS **GAS JAYA**. Buku ini menggantikan berkas kerja Excel `5 MEI.xlsx`: buku kas harian tiap unit timbangan, pembelian buah kebun, penjualan TBS per unit atau grup, kas pusat, rekap gaji dan panjar, laporan laba per lingkup, ekspor CSV/PDF, tutup buku, serta cadangan otomatis. Semua data tersimpan lokal di komputer ini.
 
-Tampilan sepenuhnya berbahasa Indonesia dengan format `Rp1.234.567` dan tanggal `dd/mm/yyyy`.
+Tampilan sepenuhnya berbahasa Indonesia dengan format `Rp1.234.567` dan tanggal `dd/mm/yyyy`. Semua isian tanggal bisa diketik atau dipilih lewat kalender (tombol panah di samping kotak tanggal), dan semua isian angka mengelompokkan ribuan dengan titik otomatis saat diketik, misalnya `1.234.567` atau `1.234,5`.
 
 ## Menjalankan
 
@@ -93,6 +93,7 @@ Pilihan kategori gaji (TIMBANGAN, SUPIR, SUPIR KEBUN, SUPI AJI, NARI, OPERATOR) 
 
 - Transaksi **dana masuk** dan **pengeluaran** dengan tanggal, nama orang/pengirim, keterangan wajib, nilai, dan pos kas.
 - **Sumber dana masuk wajib dipilih** untuk dana masuk; pengeluaran mengosongkan sumber. Unit asal boleh diisi untuk dana masuk.
+- Tabel kas pusat mengikuti lembar KAS berkas kerja: satu kolom **Debet** untuk dana masuk dan kolom **Kredit** terpisah untuk setiap pos kas (hanya kolom pos yang dipilih yang berisi nilai pengeluaran). Ekspor CSV/PDF memakai susunan kolom yang sama, ditambah baris saldo awal dan total.
 - Ringkasan per pos kas, per sumber dana, per nama pada pengeluaran, serta saldo awal dan saldo berjalan kas pusat. Saldo awal kas pusat memakai mekanisme saldo awal yang sama.
 
 ### Gaji & Panjar
@@ -140,8 +141,8 @@ theme.json                   token warna tipografi terang/gelap
 src/
   api.ts                     tipe data dan call<T>(route, body) ke modul native
   state.ts                   sinyal halaman, periode, bootstrap, toast, ekspor, query()
-  fmt.ts                     format rupiah, angka, tanggal, periode
-  ui.tsx                     komponen bersama: tombol, kartu, tabel, modal, picker, konfirmasi
+  fmt.ts                     format rupiah, angka, tanggal, periode, pengelompokan ribuan
+  ui.tsx                     komponen bersama: tombol, kartu, tabel, modal, picker, pemilih tanggal, konfirmasi
   fonts.ts                   keluarga font IBM Plex Sans dan Mono
   pages/
     Dashboard.tsx            Ringkasan
@@ -173,7 +174,7 @@ Seluruh komunikasi antarmuka dan backend lewat satu fungsi Rust `Api.request(rou
 ## Pengujian
 
 - `cd ext/buku-native && cargo test`: 11 uji integrasi yang mencakup data awal master, CRUD master dan pemetaan kategori unit, saldo berjalan timbangan dan jurnalnya, penghapusan transaksi, buah kebun dan lansir, aturan lingkup penjualan dan laba grup, kas pusat dan kewajiban sumber dana, rekap gaji, tutup/buka kembali periode, cadangan dan info aplikasi, serta ekspor CSV/PDF.
-- `nsh test`: uji antarmuka headless untuk pembukaan aplikasi, navigasi ke semua halaman, dan putaran lengkap saldo awal, transaksi harian, muat ulang, dan penghapusan dengan konfirmasi. Jalankan dengan `BUKU_DATA_DIR` ke folder sementara bila menginginkan basis data bersih:
+- `nsh test`: 3 uji antarmuka headless (ditambah 11 uji backend yang ikut berjalan): pembukaan aplikasi dan navigasi ke semua halaman; putaran lengkap saldo awal, transaksi harian, muat ulang, dan penghapusan dengan konfirmasi; serta pemilihan tanggal lewat kalender, pengetikan tanggal manual, dan pengelompokan ribuan pada isian angka. Jalankan dengan `BUKU_DATA_DIR` ke folder sementara bila menginginkan basis data bersih:
 
 ```powershell
 $env:BUKU_DATA_DIR = "$env:TEMP\buku-test"; nsh test

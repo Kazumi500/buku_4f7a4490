@@ -868,13 +868,13 @@ function EmpModal() {
         </View>
         <View style={{ flexDirection: "row", gap: 10 }}>
           <Field label="Gaji pokok (Rp)" flex={1}>
-            <TInput value={f().base} onChange={(v) => set({ base: v })} placeholder="0" mono numeric align="right" testID="emp-base" />
+            <TInput value={f().base} onChange={(v) => set({ base: v })} placeholder="0" mono numeric format="money" align="right" testID="emp-base" />
           </Field>
           <Field label="Tunjangan (Rp)" flex={1}>
-            <TInput value={f().allowance} onChange={(v) => set({ allowance: v })} placeholder="0" mono numeric align="right" testID="emp-allowance" />
+            <TInput value={f().allowance} onChange={(v) => set({ allowance: v })} placeholder="0" mono numeric format="money" align="right" testID="emp-allowance" />
           </Field>
           <Field label="Upah per jam (Rp)" flex={1}>
-            <TInput value={f().rate} onChange={(v) => set({ rate: v })} placeholder="0" mono numeric align="right" testID="emp-rate" />
+            <TInput value={f().rate} onChange={(v) => set({ rate: v })} placeholder="0" mono numeric format="money" align="right" testID="emp-rate" />
           </Field>
         </View>
         <Field label="Status">

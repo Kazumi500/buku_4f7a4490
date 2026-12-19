@@ -1,0 +1,17 @@
+{
+  "name": "Buku",
+  "id": "id.buku.finance",
+  "version": "1.0.0",
+  "build": 1,
+  "theme": "theme.json",
+  "window": {
+    "title": "Buku - Kas & Laporan GAS JAYA",
+    "defaultSize": { "width": 1380, "height": 880 },
+    "minSize": { "width": 1040, "height": 660 }
+  },
+  "dependencies": {
+    "buku-native": {
+      "path": "ext/buku-native"
+    }
+  }
+}
